@@ -1,0 +1,184 @@
+# =============================================================================
+# RevenueGuard — comprehensive .gitignore
+# Tech stack: Ruby/Rails 8, React/TypeScript/Vite, Python, PostgreSQL, ClickHouse
+# =============================================================================
+
+# -------------------------
+# Environment & Secrets
+# -------------------------
+.env
+.env.local
+.env.*.local
+.env.development
+.env.test
+.env.production
+.env.staging
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets/
+.secrets/
+credentials.json
+service-account*.json
+
+# -------------------------
+# Ruby / Rails
+# -------------------------
+backend/.bundle/
+backend/vendor/bundle/
+backend/log/
+backend/tmp/
+backend/storage/
+backend/public/assets/
+backend/public/packs/
+backend/public/packs-test/
+backend/.byebug_history
+backend/coverage/
+backend/spec/reports/
+backend/spec/examples.txt
+backend/*.gem
+backend/db/*.sqlite3
+backend/db/*.sqlite3-journal
+backend/db/*.sqlite3-shm
+backend/db/*.sqlite3-wal
+backend/.sass-cache/
+backend/node_modules/
+backend/yarn-error.log
+backend/yarn.lock
+backend/.yarnrc
+/backend/Gemfile.lock
+
+# Rails credentials
+backend/config/credentials/*.key
+backend/config/master.key
+
+# Karafka
+backend/tmp/karafka/
+
+# -------------------------
+# Node / JavaScript / TypeScript
+# -------------------------
+frontend/node_modules/
+frontend/.pnp/
+frontend/.pnp.js
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+frontend/coverage/
+frontend/.eslintcache
+frontend/*.tsbuildinfo
+frontend/storybook-static/
+node_modules/
+dist/
+.cache/
+
+# -------------------------
+# Python / ML
+# -------------------------
+ml/__pycache__/
+ml/*.py[cod]
+ml/*$py.class
+ml/*.so
+ml/.Python
+ml/build/
+ml/dist/
+ml/*.egg-info/
+ml/.eggs/
+ml/.tox/
+ml/.nox/
+ml/.mypy_cache/
+ml/.ruff_cache/
+ml/.pytest_cache/
+ml/htmlcov/
+ml/.coverage
+ml/.coverage.*
+ml/coverage.xml
+ml/venv/
+ml/.venv/
+ml/env/
+ml/ENV/
+ml/*.log
+
+# -------------------------
+# Editors & IDEs
+# -------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.factorypath
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# -------------------------
+# OS
+# -------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Icon?
+
+# -------------------------
+# Docker
+# -------------------------
+.docker-sync/
+docker-sync.yml
+
+# -------------------------
+# Logs & Temp files
+# -------------------------
+*.log
+*.pid
+*.seed
+*.pid.lock
+logs/
+tmp/
+temp/
+
+# -------------------------
+# Test & Coverage
+# -------------------------
+coverage/
+.nyc_output/
+junit.xml
+test-results/
+reports/
+
+# -------------------------
+# Infrastructure / Terraform
+# -------------------------
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.backup
+infra/*.tfvars
+infra/.terraform.lock.hcl
+infra/crash.log
+
+# -------------------------
+# Build artifacts
+# -------------------------
+*.o
+*.a
+*.lib
+*.dll
+*.exe
+*.out
+
+# -------------------------
+# ClickHouse
+# -------------------------
+clickhouse/data/
+clickhouse/logs/

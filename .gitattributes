@@ -1,0 +1,73 @@
+# Auto detect text files and perform LF normalization
+* text=auto eol=lf
+
+# Ruby
+*.rb text eol=lf
+*.rake text eol=lf
+*.gemspec text eol=lf
+Gemfile text eol=lf
+Gemfile.lock text eol=lf
+Rakefile text eol=lf
+.ruby-version text eol=lf
+
+# JavaScript / TypeScript
+*.js text eol=lf
+*.jsx text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.json text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+
+# Markup
+*.html text eol=lf
+*.css text eol=lf
+*.scss text eol=lf
+*.md text eol=lf
+*.mdx text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.xml text eol=lf
+*.svg text eol=lf
+
+# Config
+*.env text eol=lf
+*.env.example text eol=lf
+.editorconfig text eol=lf
+.gitignore text eol=lf
+Makefile text eol=lf
+Dockerfile text eol=lf
+*.dockerignore text eol=lf
+*.sh text eol=lf
+
+# SQL
+*.sql text eol=lf
+
+# Python
+*.py text eol=lf
+*.txt text eol=lf
+*.cfg text eol=lf
+*.ini text eol=lf
+*.toml text eol=lf
+
+# Binary files — do not modify line endings
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.avif binary
+*.svg binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.otf binary
+*.pdf binary
+*.zip binary
+*.tar binary
+*.gz binary
+*.tgz binary
+*.jar binary
+*.war binary
