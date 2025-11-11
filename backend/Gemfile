@@ -1,0 +1,99 @@
+source "https://rubygems.org"
+
+ruby "3.3.4"
+
+# =============================================
+# Core Framework
+# =============================================
+gem "rails", "~> 8.0.0"
+gem "pg", "~> 1.5"
+gem "puma", ">= 5.0"
+
+# =============================================
+# Authentication
+# =============================================
+gem "devise", "~> 4.9"
+gem "devise-jwt", "~> 0.11"
+
+# =============================================
+# Authorization
+# =============================================
+gem "pundit", "~> 2.3"
+
+# =============================================
+# API
+# =============================================
+gem "rack-cors", "~> 2.0"
+gem "rack-attack", "~> 6.7"
+gem "jsonapi-serializer", "~> 2.2"
+gem "pagy", "~> 8.0"
+
+# =============================================
+# Background Jobs
+# =============================================
+gem "sidekiq", "~> 7.3"
+gem "sidekiq-scheduler", "~> 5.0"
+
+# =============================================
+# Kafka / Karafka
+# =============================================
+gem "karafka", "~> 2.4"
+gem "karafka-rdkafka", "~> 0.17"
+
+# =============================================
+# Analytics — ClickHouse
+# =============================================
+gem "clickhouse-activerecord", "~> 1.1"
+
+# =============================================
+# Payment Provider SDKs
+# =============================================
+gem "stripe", "~> 12.0"
+gem "chargebee", "~> 2.6"
+
+# =============================================
+# Utilities
+# =============================================
+gem "bootsnap", require: false
+gem "tzinfo-data", platforms: %i[windows jruby]
+gem "jbuilder", "~> 2.12"
+gem "image_processing", "~> 1.12"
+gem "aws-sdk-s3", "~> 1.161", require: false
+gem "aws-sdk-ses", "~> 1.57", require: false
+gem "aws-sdk-secretsmanager", "~> 1.91", require: false
+gem "httparty", "~> 0.22"
+gem "dry-validation", "~> 1.10"
+gem "dry-types", "~> 1.7"
+gem "interactor", "~> 3.1"
+gem "redis", "~> 5.2"
+
+group :development, :test do
+  gem "rspec-rails", "~> 6.1"
+  gem "factory_bot_rails", "~> 6.4"
+  gem "faker", "~> 3.3"
+  gem "pry-byebug"
+  gem "pry-rails"
+  gem "dotenv-rails"
+end
+
+group :development do
+  gem "rubocop", "~> 1.66", require: false
+  gem "rubocop-rails", "~> 2.26", require: false
+  gem "rubocop-rspec", "~> 3.1", require: false
+  gem "rubocop-performance", "~> 1.22", require: false
+  gem "annotate", "~> 3.2"
+  gem "letter_opener"
+  gem "web-console"
+end
+
+group :test do
+  gem "shoulda-matchers", "~> 6.1"
+  gem "rspec-json_expectations", "~> 2.2"
+  gem "simplecov", "~> 0.22", require: false
+  gem "database_cleaner-active_record", "~> 2.1"
+  gem "webmock", "~> 3.23"
+  gem "vcr", "~> 6.2"
+  gem "rspec-sidekiq", "~> 4.1"
+  gem "rspec_junit_formatter", "~> 0.6"
+  gem "timecop", "~> 0.9"
+end
