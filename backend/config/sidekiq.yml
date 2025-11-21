@@ -1,0 +1,18 @@
+:concurrency: 10
+:timeout: 30
+:max_retries: 5
+
+:queues:
+  - [billing_ingestion, 10]   # Highest priority — webhook processing
+  - [anomaly_detection, 8]    # Near-real-time anomaly checks
+  - [alert_dispatch, 6]       # Alert notifications
+  - [audit_generation, 3]     # Report generation (can be slow)
+  - [default, 2]              # Catch-all
+
+:environment:
+  production:
+    :concurrency: 25
+  staging:
+    :concurrency: 10
+  development:
+    :concurrency: 5
