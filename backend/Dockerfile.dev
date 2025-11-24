@@ -1,0 +1,26 @@
+FROM ruby:3.3.4-alpine
+
+# Install system dependencies
+RUN apk add --no-cache \
+  build-base \
+  postgresql-dev \
+  tzdata \
+  git \
+  curl \
+  bash \
+  libxml2-dev \
+  libxslt-dev \
+  nodejs \
+  yarn
+
+WORKDIR /app
+
+# Install gems before copying app for better layer caching
+COPY Gemfile Gemfile.lock* ./
+RUN bundle install --jobs 4 --retry 3
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["bundle", "exec", "rails", "server", "-b", "0.0.0.0"]
