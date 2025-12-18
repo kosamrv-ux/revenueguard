@@ -1,0 +1,48 @@
+{
+  "family": "revenueguard-consumer",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/revenueguard-ecs-execution-role",
+  "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/revenueguard-consumer-task-role",
+  "containerDefinitions": [
+    {
+      "name": "consumer",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/revenueguard-api:${IMAGE_TAG}",
+      "essential": true,
+      "command": ["bundle", "exec", "karafka", "server"],
+      "environment": [
+        { "name": "RAILS_ENV", "value": "production" },
+        { "name": "RAILS_LOG_TO_STDOUT", "value": "1" },
+        { "name": "KARAFKA_ENV", "value": "production" }
+      ],
+      "secrets": [
+        {
+          "name": "DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/DATABASE_URL"
+        },
+        {
+          "name": "REDIS_URL",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/REDIS_URL"
+        },
+        {
+          "name": "CLICKHOUSE_URL",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/CLICKHOUSE_URL"
+        },
+        {
+          "name": "KAFKA_BROKERS",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/KAFKA_BROKERS"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/revenueguard-consumer",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "consumer"
+        }
+      }
+    }
+  ]
+}

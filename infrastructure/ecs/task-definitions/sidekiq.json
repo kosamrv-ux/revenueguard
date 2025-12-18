@@ -1,0 +1,75 @@
+{
+  "family": "revenueguard-sidekiq",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/revenueguard-ecs-execution-role",
+  "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/revenueguard-sidekiq-task-role",
+  "containerDefinitions": [
+    {
+      "name": "sidekiq",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/revenueguard-api:${IMAGE_TAG}",
+      "essential": true,
+      "command": ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"],
+      "environment": [
+        { "name": "RAILS_ENV", "value": "production" },
+        { "name": "RAILS_LOG_TO_STDOUT", "value": "1" }
+      ],
+      "secrets": [
+        {
+          "name": "DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/DATABASE_URL"
+        },
+        {
+          "name": "REDIS_URL",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/REDIS_URL"
+        },
+        {
+          "name": "JWT_SECRET",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/JWT_SECRET"
+        },
+        {
+          "name": "STRIPE_SECRET_KEY",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/STRIPE_SECRET_KEY"
+        },
+        {
+          "name": "CHARGEBEE_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/CHARGEBEE_API_KEY"
+        },
+        {
+          "name": "CHARGEBEE_SITE",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/CHARGEBEE_SITE"
+        },
+        {
+          "name": "CLICKHOUSE_URL",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/CLICKHOUSE_URL"
+        },
+        {
+          "name": "KAFKA_BROKERS",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/KAFKA_BROKERS"
+        },
+        {
+          "name": "SLACK_ALERT_WEBHOOK_URL",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/SLACK_ALERT_WEBHOOK_URL"
+        },
+        {
+          "name": "PAGERDUTY_ROUTING_KEY",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/PAGERDUTY_ROUTING_KEY"
+        },
+        {
+          "name": "SENDGRID_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:${AWS_REGION}:${AWS_ACCOUNT_ID}:secret:revenueguard/production/SENDGRID_API_KEY"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/revenueguard-sidekiq",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "sidekiq"
+        }
+      }
+    }
+  ]
+}
