@@ -1,0 +1,56 @@
+# Sidekiq-Scheduler job configuration
+# All times in UTC.  Cron syntax: minute hour day-of-month month day-of-week
+
+# ---------------------------------------------------------------
+# Anomaly detection — runs every 15 minutes during business hours
+# ---------------------------------------------------------------
+trigger_anomaly_checks:
+  cron: "*/15 * * * *"
+  class: TriggerAnomalyCheckJob
+  queue: anomaly_detection
+  description: "Trigger anomaly detection scan for all active revenue streams"
+
+# ---------------------------------------------------------------
+# Churn risk — compute nightly so dashboards load instantly
+# ---------------------------------------------------------------
+compute_churn_risk_all_orgs:
+  cron: "0 3 * * *"
+  class: ComputeChurnRiskAllOrgsJob
+  queue: analytics
+  description: "Compute churn risk scores for all organizations"
+
+# ---------------------------------------------------------------
+# Billing reconciliation — runs weekly on Monday at 6 AM
+# ---------------------------------------------------------------
+weekly_billing_reconciliation:
+  cron: "0 6 * * 1"
+  class: WeeklyReconciliationJob
+  queue: billing
+  description: "Run weekly billing reconciliation for all organizations"
+
+# ---------------------------------------------------------------
+# Payload purge — enforce 90-day retention policy
+# ---------------------------------------------------------------
+purge_raw_payloads:
+  cron: "0 2 * * *"
+  class: PurgeRawPayloadsJob
+  queue: maintenance
+  description: "Purge raw payload data older than 90 days per retention policy"
+
+# ---------------------------------------------------------------
+# Alert digest — send daily summary to org owners at 8 AM
+# ---------------------------------------------------------------
+daily_alert_digest:
+  cron: "0 8 * * *"
+  class: AlertDigestJob
+  queue: notifications
+  description: "Send daily anomaly alert digest to organization owners"
+
+# ---------------------------------------------------------------
+# MRR snapshot — persist monthly MRR to ClickHouse at month end
+# ---------------------------------------------------------------
+mrr_snapshot:
+  cron: "0 0 1 * *"
+  class: MrrSnapshotJob
+  queue: analytics
+  description: "Persist monthly MRR snapshot to ClickHouse analytics store"
