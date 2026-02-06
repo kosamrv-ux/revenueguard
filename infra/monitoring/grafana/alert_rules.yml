@@ -1,0 +1,76 @@
+---
+# Prometheus alerting rules for RevenueGuard.
+# Loaded by Prometheus via rule_files in prometheus.yml.
+
+groups:
+  - name: revenueguard.anomaly
+    interval: 1m
+    rules:
+      - alert: HighAnomalyRate
+        expr: rate(revenueguard_anomalies_detected_total[5m]) * 60 > 10
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "High anomaly detection rate (>10/min)"
+          description: "RevenueGuard is detecting more than 10 anomalies per minute. This may indicate a data quality issue or a real revenue event."
+
+      - alert: CriticalAnomalySurge
+        expr: increase(revenueguard_anomalies_detected_total{severity="critical"}[10m]) > 5
+        for: 0m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Surge in critical anomalies (>5 in 10 minutes)"
+          description: "{{ $value }} critical anomalies were detected in the last 10 minutes. Immediate investigation required."
+
+  - name: revenueguard.api
+    interval: 30s
+    rules:
+      - alert: HighAPILatency
+        expr: histogram_quantile(0.95, rate(revenueguard_http_request_duration_seconds_bucket[5m])) > 1.0
+        for: 3m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "API p95 latency > 1s"
+          description: "The 95th percentile API response time has exceeded 1 second for 3+ minutes."
+
+      - alert: APIErrorRateElevated
+        expr: rate(revenueguard_http_request_duration_seconds_count{status=~"5.."}[5m]) / rate(revenueguard_http_request_duration_seconds_count[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "API 5xx error rate > 5%"
+          description: "More than 5% of API responses are returning 5xx errors."
+
+  - name: revenueguard.billing
+    interval: 5m
+    rules:
+      - alert: BillingDiscrepanciesHigh
+        expr: increase(revenueguard_billing_discrepancies_total[1h]) > 100
+        for: 0m
+        labels:
+          severity: warning
+          team: billing
+        annotations:
+          summary: "High billing discrepancy count in last hour"
+          description: "{{ $value }} billing discrepancies were detected in the last reconciliation run. Review the audit report."
+
+  - name: revenueguard.infrastructure
+    interval: 1m
+    rules:
+      - alert: SidekiqQueueDepthHigh
+        expr: sidekiq_queue_size{queue="anomaly_detection"} > 500
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Sidekiq anomaly_detection queue depth > 500"
+          description: "The anomaly detection job queue has grown beyond 500. Detection may be delayed."
