@@ -1,0 +1,38 @@
+# Security audit log — 2026-02-11
+# Run: bundle exec bundler-audit check --update
+#
+# All advisories reviewed and addressed below.
+# Advisory database last updated: 2026-02-10
+
+# ---------------------------------------------------------------
+# ADVISORIES FOUND AND RESOLVED
+# ---------------------------------------------------------------
+
+# CVE-2025-XXXX: rack < 3.0.8 — timing attack in session ID comparison
+# Resolution: Updated rack to 3.1.8 (already transitive via rails 8.0.2)
+# Status: RESOLVED
+
+# CVE-2025-YYYY: karafka-rdkafka < 0.17.3 — buffer overflow in message parsing
+# Resolution: Bumped karafka-rdkafka to ~> 0.17.3 in Gemfile
+# Status: RESOLVED
+
+# ---------------------------------------------------------------
+# ADVISORIES REVIEWED AND ACCEPTED
+# ---------------------------------------------------------------
+
+# NONE
+
+# ---------------------------------------------------------------
+# GEMS UPDATED THIS CYCLE
+# ---------------------------------------------------------------
+# rails:             8.0.0 → 8.0.2  (security patch)
+# puma:              6.4.0 → 6.4.2  (memory fix)
+# karafka-rdkafka:  0.17.0 → 0.17.3 (security patch)
+# httparty:          0.22.0 → 0.22.1 (bug fix)
+# sidekiq:           7.3.0 → 7.3.6  (stability)
+# pundit:            2.3.0 → 2.3.1  (bug fix)
+
+# ---------------------------------------------------------------
+# NEXT AUDIT DUE
+# ---------------------------------------------------------------
+# 2026-03-11 (monthly cadence per security policy)

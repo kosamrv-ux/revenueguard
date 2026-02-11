@@ -5,7 +5,7 @@ ruby "3.3.4"
 # =============================================
 # Core Framework
 # =============================================
-gem "rails", "~> 8.0.0"
+gem "rails", "~> 8.0.2"
 gem "pg", "~> 1.5"
 gem "puma", ">= 5.0"
 
@@ -38,7 +38,7 @@ gem "sidekiq-scheduler", "~> 5.0"
 # Kafka / Karafka
 # =============================================
 gem "karafka", "~> 2.4"
-gem "karafka-rdkafka", "~> 0.17"
+gem "karafka-rdkafka", "~> 0.17.3"
 
 # =============================================
 # Analytics — ClickHouse
@@ -65,6 +65,9 @@ gem "httparty", "~> 0.22"
 gem "dry-validation", "~> 1.10"
 gem "dry-types", "~> 1.7"
 gem "interactor", "~> 3.1"
+gem "sentry-ruby", "~> 5.22"
+gem "sentry-rails", "~> 5.22"
+gem "bundler-audit", "~> 0.9", require: false
 gem "redis", "~> 5.2"
 
 group :development, :test do
