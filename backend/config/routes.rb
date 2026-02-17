@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 Rails.application.routes.draw do
+  # Internal metrics endpoint (not exposed on public ALB)
+  get "/metrics", to: "metrics#show"
+
   # Health check (no auth required — used by ECS/ALB)
-  get "/health", to: "health#show"
+  get "/health",       to: "health#show"
   get "/health/ready", to: "health#ready"
 
   # Authentication (Devise + JWT)
@@ -23,7 +26,7 @@ Rails.application.routes.draw do
 
   # Webhooks (no JWT auth — HMAC validated per-provider)
   namespace :webhooks do
-    post :stripe, to: "stripe#receive"
+    post :stripe,    to: "stripe#receive"
     post :chargebee, to: "chargebee#receive"
   end
 
@@ -34,13 +37,27 @@ Rails.application.routes.draw do
         # Organization members
         resources :members, only: %i[index create destroy], controller: "organizations/members"
 
-        # Revenue streams
-        resources :revenue_streams, only: %i[index show create update destroy]
+        # Revenue streams (with bulk import)
+        resources :revenue_streams, only: %i[index show create update destroy] do
+          collection do
+            post :import
+          end
+        end
 
         # Billing records
         resources :billing_records, only: %i[index show] do
           collection do
             post :audit
+          end
+        end
+
+        # Billing reconciliation (async — returns audit report ID)
+        resources :reconciliations, only: %i[create show]
+
+        # Churn risk
+        resource :churn_risk, only: :show, controller: "churn_risks" do
+          collection do
+            get :streams
           end
         end
 
@@ -68,6 +85,15 @@ Rails.application.routes.draw do
           get :revenue_waterfall
           get :cohort_retention
           get :anomaly_summary
+          get :forecast
+
+          # ClickHouse analytics
+          namespace :analytics do
+            get :monthly_revenue
+            get :anomaly_rate
+            get :top_streams
+            get :payment_failure_heatmap
+          end
         end
       end
     end
