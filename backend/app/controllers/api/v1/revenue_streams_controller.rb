@@ -59,6 +59,29 @@ module Api
         render json: { data: { id: @stream.id, status: "archived" } }
       end
 
+      # POST /api/v1/organizations/:organization_id/revenue_streams/import
+      # Accepts an array of stream definition objects and bulk-upserts them.
+      def import
+        raw_rows = params.require(:streams)
+        rows     = raw_rows.map { |r| r.respond_to?(:to_unsafe_h) ? r.to_unsafe_h.symbolize_keys : r.symbolize_keys }
+
+        result = RevenueStreamImporter.new(
+          organization: Current.organization,
+          rows: rows,
+          updated_by: Current.user
+        ).call
+
+        render json: {
+          data: {
+            created: result.created,
+            updated: result.updated,
+            skipped: result.skipped
+          },
+          errors: result.errors,
+          meta: { total_processed: rows.size }
+        }, status: result.errors.any? ? :multi_status : :ok
+      end
+
       private
 
       def load_stream
