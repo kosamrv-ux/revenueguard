@@ -1,18 +1,52 @@
+# Sidekiq configuration for RevenueGuard background job processing.
+# Queue weights determine relative priority when multiple queues have pending work.
+# Concurrency is tuned per environment based on ECS task vCPU allocation.
+#
+# Queue sizing rationale (March 2026 scaling review):
+#   billing_ingestion  — stripe/chargebee webhooks arrive in bursts during business hours;
+#                        ECS auto-scaling adds sidekiq tasks when queue depth > 500
+#   anomaly_detection  — TriggerAnomalyCheckJob fires after each billing_record insert;
+#                        p99 target < 30s from event receipt to alert dispatch
+#   alert_dispatch     — AlertDispatchJob calls SES/Slack; external I/O bound, benefits
+#                        from higher concurrency than CPU-bound queues
+#   report_generation  — GenerateAuditReportJob can run 2-5 min; isolated so long jobs
+#                        don't starve time-sensitive queues
+#   cache_warming      — WarmAnalyticsCacheJob and ComputeChurnRiskAllOrgsJob; nightly,
+#                        low priority, can be preempted by any other queue
+#   default            — catch-all for one-off admin jobs
+
 :concurrency: 10
 :timeout: 30
-:max_retries: 5
+
+# Dead-letter handling: failed jobs exceeding max retries move to the Sidekiq
+# dead set. Retention 90 days; inspectable via /sidekiq Web UI (admin-only)
+# or RevenueguardAdmin::DeadJobsController for programmatic replay.
+:dead_max_jobs: 5000
+:dead_timeout_in_seconds: 7776000   # 90 days
 
 :queues:
-  - [billing_ingestion, 10]   # Highest priority — webhook processing
-  - [anomaly_detection, 8]    # Near-real-time anomaly checks
-  - [alert_dispatch, 6]       # Alert notifications
-  - [audit_generation, 3]     # Report generation (can be slow)
-  - [default, 2]              # Catch-all
+  - [billing_ingestion, 10]    # Highest priority — webhook processing
+  - [anomaly_detection, 8]     # Near-real-time anomaly checks
+  - [alert_dispatch, 7]        # Alert notifications (I/O-bound, raised 6→7)
+  - [report_generation, 3]     # Audit report generation
+  - [cache_warming, 2]         # Nightly cache pre-warming jobs
+  - [default, 1]               # Catch-all
+
+# Per-queue retry intent (enforced via sidekiq_options in each job class):
+#   billing_ingestion:  10 retries (~18 h max backoff)
+#   anomaly_detection:   7 retries (~4 h max backoff)
+#   alert_dispatch:     10 retries (SES/Slack transient failures)
+#   report_generation:   3 retries (fail fast, notify requester)
+#   cache_warming:       2 retries (idempotent, low urgency)
+# Backoff: (retry_count ** 4) + 15 + (rand(10) * (retry_count + 1)) seconds
 
 :environment:
   production:
-    :concurrency: 25
+    :concurrency: 30            # 4 vCPU ECS task; safe given Redis I/O wait dominates
+    :timeout: 60                # ECS SIGTERM grace period is 90s
   staging:
     :concurrency: 10
+    :timeout: 45
   development:
-    :concurrency: 5
+    :concurrency: 3
+    :timeout: 30
