@@ -14,18 +14,14 @@ module Api
           .then { |a| apply_filters(a) }
           .recent
 
-        pagy, paginated = pagy(anomalies, limit: per_page)
-
-        render json: {
-          data: paginated.map { |a| serialize_anomaly(a) },
-          meta: {
-            total: pagy.count,
-            page: pagy.page,
-            per_page: pagy.limit,
-            pages: pagy.pages,
-            unacknowledged_count: Current.organization.anomaly_detections.unacknowledged.count
-          }
-        }
+        # Use cursor-based pagination when the caller supplies a cursor token;
+        # fall back to offset pagination (Pagy) for the first page and for
+        # backwards-compatibility with existing clients.
+        if params[:cursor].present?
+          render_cursor_page(anomalies)
+        else
+          render_offset_page(anomalies)
+        end
       end
 
       def show
@@ -72,6 +68,69 @@ module Api
 
       def per_page
         [[params.fetch(:per_page, 25).to_i, 1].max, 100].min
+      end
+
+      # Offset pagination — used for page 1 and legacy clients.
+      def render_offset_page(scope)
+        pagy, paginated = pagy(scope, limit: per_page)
+
+        unacked_count = QueryCache.fetch(
+          :anomaly, org_id: Current.organization.id,
+          query: :unacknowledged_count, ttl: :short
+        ) { Current.organization.anomaly_detections.unacknowledged.count }
+
+        render json: {
+          data: paginated.map { |a| serialize_anomaly(a) },
+          meta: {
+            total:               pagy.count,
+            page:                pagy.page,
+            per_page:            pagy.limit,
+            pages:               pagy.pages,
+            next_cursor:         encode_cursor(paginated.last),
+            unacknowledged_count: unacked_count
+          }
+        }
+      end
+
+      # Cursor-based pagination — efficient for large result sets and real-time feeds.
+      # Cursor encodes the detected_at + id of the last seen record (opaque to clients).
+      def render_cursor_page(scope)
+        cursor_data   = decode_cursor(params[:cursor])
+        limit         = per_page
+        cursor_scope  = scope.where(
+          "(detected_at, id) < (?, ?)",
+          cursor_data[:detected_at],
+          cursor_data[:id]
+        )
+        records       = cursor_scope.limit(limit + 1).to_a
+        has_more      = records.size > limit
+        records       = records.first(limit)
+
+        render json: {
+          data: records.map { |a| serialize_anomaly(a) },
+          meta: {
+            has_more:    has_more,
+            next_cursor: has_more ? encode_cursor(records.last) : nil,
+            page:        nil,
+            per_page:    limit
+          }
+        }
+      end
+
+      def encode_cursor(record)
+        return nil unless record
+        Base64.strict_encode64(
+          JSON.generate(detected_at: record.detected_at.iso8601(6), id: record.id)
+        )
+      end
+
+      def decode_cursor(token)
+        data = JSON.parse(Base64.strict_decode64(token))
+        { detected_at: data["detected_at"], id: data["id"].to_i }
+      rescue JSON::ParserError, ArgumentError
+        render json: { error: { code: "INVALID_CURSOR", message: "Cursor token is malformed" } },
+               status: :bad_request
+        throw :abort
       end
 
       def serialize_anomaly(anomaly, detailed: false)
