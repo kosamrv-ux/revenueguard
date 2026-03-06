@@ -33,11 +33,16 @@ class ChurnRiskCalculator
   end
 
   def call
-    signals = collect_signals
-    score   = compute_score(signals)
-    tier    = tier_for(score)
+    # Cache per-org churn risk for 15 minutes; expensive multi-query computation.
+    cache_key = { stream: @revenue_stream&.id }
 
-    Result.new(risk_score: score.round(4), risk_tier: tier, signals: signals)
+    QueryCache.fetch(:churn, org_id: @organization.id, query: :org_risk, params: cache_key, ttl: :long) do
+      signals = collect_signals
+      score   = compute_score(signals)
+      tier    = tier_for(score)
+
+      Result.new(risk_score: score.round(4), risk_tier: tier, signals: signals)
+    end
   end
 
   private
