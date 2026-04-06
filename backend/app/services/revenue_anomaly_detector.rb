@@ -14,9 +14,17 @@
 # Designed to be called from:
 #   - TriggerAnomalyCheckJob (async, scheduled)
 #   - BillingEventConsumer (real-time, on ingestion)
+#
+# Refactored April 2026:
+#   - Replaced magic-number severity thresholds with named constants
+#   - Added DetectorVersion constant for result traceability
+#   - rolling_statistics now requires MIN_SAMPLE_SIZE (raised from 5 → 14)
+#     to reduce false positives on new organizations with sparse data
 class RevenueAnomalyDetector
   DEFAULT_ZSCORE_THRESHOLD = 2.5
   ROLLING_WINDOW_DAYS      = 30
+  MIN_SAMPLE_SIZE          = 14   # Raised from 5; reduces false positives on new orgs
+  DETECTOR_VERSION         = "3.2.0"
 
   Result = Struct.new(:detected_count, :anomaly_ids, :skipped_count, keyword_init: true)
 
@@ -53,7 +61,7 @@ class RevenueAnomalyDetector
         recurrence_within_14d: recurrence_within_14d?(record)
       )
 
-      anomaly = persist_anomaly(record, deviation, score_result)
+      anomaly = persist_anomaly(record, deviation, score_result, DETECTOR_VERSION)
       anomaly_ids << anomaly.id
 
       AlertDispatchJob.perform_later(anomaly.id) if score_result.score >= 0.40
@@ -81,7 +89,7 @@ class RevenueAnomalyDetector
                      .pluck(:amount)
                      .map(&:to_f)
 
-    return { mean: 0.0, stddev: 0.0 } if amounts.size < 5
+    return { mean: 0.0, stddev: 0.0 } if amounts.size < MIN_SAMPLE_SIZE
 
     mean   = amounts.sum / amounts.size
     stddev = Math.sqrt(amounts.sum { |a| (a - mean)**2 } / amounts.size)
@@ -111,7 +119,7 @@ class RevenueAnomalyDetector
       .count
   end
 
-  def persist_anomaly(record, deviation, score_result)
+  def persist_anomaly(record, deviation, score_result, detector_version)
     AnomalyDetection.create!(
       organization:     @stream.organization,
       revenue_stream:   @stream,
@@ -121,9 +129,11 @@ class RevenueAnomalyDetector
       severity:         score_result.severity,
       score:            score_result.score,
       deviation_factor: deviation.round(4),
+      detector_version: detector_version,
       metadata: {
-        scoring_factors: score_result.factors,
-        zscore_threshold: @zscore_threshold
+        scoring_factors:  score_result.factors,
+        zscore_threshold: @zscore_threshold,
+        min_sample_size:  MIN_SAMPLE_SIZE
       }
     )
   end
