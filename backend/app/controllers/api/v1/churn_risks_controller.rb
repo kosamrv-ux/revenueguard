@@ -2,70 +2,92 @@
 
 module Api
   module V1
-    # GET  /api/v1/organizations/:organization_id/churn_risk
-    # GET  /api/v1/organizations/:organization_id/churn_risk/:stream_id
+    # ChurnRisksController serves pre-computed churn risk scores from the
+    # churn_risk_scores table (upserted by ComputeChurnRiskAllOrgsJob nightly).
     #
-    # Returns cached churn risk scores (computed nightly by ComputeChurnRiskJob)
-    # with a fallback to live computation if cache is cold.
+    # Refactored April 2026:
+    #   - Reads from ChurnRiskScore table instead of computing on demand
+    #   - Added cursor-based pagination via PaginationHelpers
+    #   - Added bulk export action with AuditLogging
+    #   - Filters: risk_tier, min_score, customer_id, stale
     class ChurnRisksController < BaseController
+      include PaginationHelpers
+      include AuditLogging
+      include InputSanitization
+
       before_action :authorize_organization!
 
-      def show
-        org    = Current.organization
-        stream = stream_param ? org.revenue_streams.find(stream_param) : nil
-
-        result = cached_risk(org, stream) || live_risk(org, stream)
-
-        render json: {
-          data: {
-            organization_id: org.id,
-            revenue_stream_id: stream&.id,
-            risk_score: result[:risk_score],
-            risk_tier: result[:risk_tier],
-            signals: result[:signals]
-          },
-          meta: {
-            cached: cached_risk(org, stream).present?,
-            generated_at: Time.current.iso8601
-          }
-        }
+      def index
+        scope = churn_risk_scope.then { |s| apply_filters(s) }
+        render_paginated(scope, serializer: :serialize_churn_risk, cursor_column: :score)
       end
 
-      # GET /api/v1/organizations/:organization_id/churn_risk/streams
-      # Returns churn risk for each revenue stream ranked by risk score.
-      def index
-        org     = Current.organization
-        streams = org.revenue_streams.active
+      def show
+        score = churn_risk_scope.find_by!(customer_id: params[:customer_id])
+        render json: { data: serialize_churn_risk(score, detailed: true) }
+      end
 
-        risks = streams.map do |stream|
-          result = cached_risk(org, stream) || live_risk(org, stream)
-          {
-            revenue_stream_id: stream.id,
-            revenue_stream_name: stream.name,
-            risk_score: result[:risk_score],
-            risk_tier: result[:risk_tier]
-          }
-        end.sort_by { |r| -r[:risk_score] }
+      def export
+        scores  = churn_risk_scope.then { |s| apply_filters(s) }.to_a
+        audit_bulk_export(resource_type: "churn_risk_scores", record_count: scores.size)
 
-        render json: {
-          data: risks,
-          meta: { total: risks.size, high_risk_count: risks.count { |r| r[:risk_tier].in?(%w[at_risk critical]) } }
-        }
+        send_data generate_csv(scores),
+          type:     "text/csv",
+          filename: "churn_risks_#{Current.organization.slug}_#{Date.current}.csv"
       end
 
       private
 
-      def stream_param
-        params[:stream_id]
+      def churn_risk_scope
+        Current.organization.churn_risk_scores.order(score: :desc)
       end
 
-      def cached_risk(org, stream)
-        key = stream ? "churn_risk:org:#{org.id}:stream:#{stream.id}" : "churn_risk:org:#{org.id}"
-        Rails.cache.read(key)
+      def apply_filters(scope)
+        scope = scope.for_tier(params[:risk_tier]) if params[:risk_tier].present?
+
+        if params[:min_score].present?
+          min = params[:min_score].to_f.clamp(0.0, 1.0)
+          scope = scope.where("score >= ?", min)
+        end
+
+        if params[:customer_id].present?
+          safe_id = sanitize_string(params[:customer_id], max_length: 255)
+          return scope if safe_id.nil?
+          scope = scope.where(customer_id: safe_id)
+        end
+
+        scope = scope.stale if params[:stale] == "true"
+        scope
       end
 
-      def live_risk(org, stream)
-        ChurnRiskCalculator.call(organization: org, revenue_stream: stream).to_h
+      def serialize_churn_risk(score, detailed: false)
+        base = {
+          id:   score.id,
+          type: "churn_risk_score",
+          attributes: {
+            customer_id:          score.customer_id,
+            score:                score.score,
+            risk_tier:            score.risk_tier,
+            payment_failure_rate: score.payment_failure_rate,
+            days_since_payment:   score.days_since_payment,
+            had_recent_downgrade: score.had_recent_downgrade,
+            computed_at:          score.computed_at.iso8601,
+            stale:                score.stale?
+          }
+        }
+
+        base[:attributes][:revenue_slope] = score.revenue_slope if detailed
+        base
+      end
+
+      def generate_csv(scores)
+        headers = %w[customer_id score risk_tier payment_failure_rate
+                     days_since_payment had_recent_downgrade computed_at]
+
+        ([headers.join(",")] + scores.map do |s|
+          [s.customer_id, s.score, s.risk_tier, s.payment_failure_rate,
+           s.days_since_payment, s.had_recent_downgrade, s.computed_at.iso8601].join(",")
+        end).join("\n")
       end
     end
   end
