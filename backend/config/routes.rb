@@ -30,6 +30,13 @@ Rails.application.routes.draw do
     post :chargebee, to: "chargebee#receive"
   end
 
+  # SAML SSO
+  scope "/auth/saml" do
+    get  ":org/init",     to: "auth/saml#init"
+    post ":org/callback", to: "auth/saml#callback"
+    get  ":org/metadata", to: "auth/saml#metadata"
+  end
+
   # API v1
   namespace :api do
     namespace :v1 do
@@ -78,6 +85,25 @@ Rails.application.routes.draw do
 
         # Audit reports
         resources :audit_reports, only: %i[index show create]
+
+        # Enterprise: API keys
+        resources :api_keys, only: %i[index show create destroy] do
+          member do
+            post :rotate
+          end
+        end
+
+        # Enterprise: webhook endpoints
+        resources :webhook_endpoints, only: %i[index show create update destroy] do
+          member do
+            post :disable
+            post :enable
+            post :test
+          end
+        end
+
+        # Enterprise: audit log viewer
+        resources :audit_logs, only: %i[index show]
 
         # Dashboards (read-heavy, ClickHouse-backed)
         namespace :dashboards do
