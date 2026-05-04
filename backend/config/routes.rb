@@ -37,6 +37,33 @@ Rails.application.routes.draw do
     get  ":org/metadata", to: "auth/saml#metadata"
   end
 
+  # API v2
+  namespace :api do
+    namespace :v2 do
+      resources :organizations, only: [] do
+        resources :anomalies, only: %i[index show] do
+          member do
+            patch :acknowledge
+            patch :mark_false_positive
+          end
+        end
+        resources :billing_records, only: %i[index show]
+        resources :revenue_streams,  only: %i[index show create update destroy]
+        resources :alerts,           only: %i[index show] do
+          member { post :resolve }
+        end
+        resources :audit_reports, only: %i[index show create]
+        namespace :dashboards do
+          get :executive
+          get :revenue_waterfall
+          get :cohort_retention
+          get :anomaly_summary
+          get :forecast
+        end
+      end
+    end
+  end
+
   # API v1
   namespace :api do
     namespace :v1 do
