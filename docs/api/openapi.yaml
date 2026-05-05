@@ -1,0 +1,719 @@
+openapi: "3.1.0"
+info:
+  title: RevenueGuard API
+  version: "2.0.0"
+  description: |
+    RevenueGuard B2B revenue anomaly detection and billing intelligence platform.
+
+    ## Authentication
+
+    All endpoints (except health checks and SAML SSO) require authentication via
+    one of:
+
+    1. **JWT Bearer token** — obtained via `POST /auth/sign_in` or `POST /auth/refresh`
+    2. **API Key** — `Authorization: Bearer rg_live_<token>` issued via the
+       organization settings API key management UI
+
+    ## Versioning
+
+    The current stable version is **v2**. v1 is supported but deprecated and will
+    be removed no earlier than 2027-01-01. Set `X-API-Version: 2` or use the
+    `/api/v2/` URL prefix.
+
+    ## Rate limiting
+
+    | Plan        | Requests / minute |
+    |-------------|-------------------|
+    | Starter     | 60                |
+    | Growth      | 300               |
+    | Enterprise  | 1 000             |
+
+    Rate limit headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`,
+    `X-RateLimit-Reset` (Unix epoch).
+
+  contact:
+    name: RevenueGuard API Support
+    email: api@revenueguard.io
+    url: https://docs.revenueguard.io
+  license:
+    name: Proprietary
+
+servers:
+  - url: https://api.revenueguard.io
+    description: Production
+  - url: https://api.staging.revenueguard.io
+    description: Staging
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: auth
+    description: Authentication and session management
+  - name: anomalies
+    description: Revenue anomaly detections
+  - name: billing
+    description: Billing records and reconciliation
+  - name: alerts
+    description: Threshold alerts and notifications
+  - name: dashboards
+    description: Executive and analytics dashboards
+  - name: webhooks
+    description: Outbound webhook endpoint management
+  - name: api-keys
+    description: Machine-to-machine API key management
+  - name: audit
+    description: Audit log viewer (enterprise)
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      security: []
+      tags: [auth]
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /auth/sign_in:
+    post:
+      summary: Sign in with email and password
+      operationId: signIn
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user]
+              properties:
+                user:
+                  type: object
+                  required: [email, password]
+                  properties:
+                    email:
+                      type: string
+                      format: email
+                    password:
+                      type: string
+                      format: password
+      responses:
+        "200":
+          description: Sign-in successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/refresh:
+    post:
+      summary: Refresh JWT
+      operationId: refreshToken
+      tags: [auth]
+      responses:
+        "200":
+          description: New JWT issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  /api/v2/organizations/{org_id}/anomalies:
+    get:
+      summary: List anomaly detections
+      operationId: listAnomalies
+      tags: [anomalies]
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - name: severity
+          in: query
+          schema:
+            type: string
+            enum: [low, medium, high, critical]
+        - name: severity_min
+          in: query
+          description: Minimum numeric severity score (0–100)
+          schema:
+            type: number
+            minimum: 0
+            maximum: 100
+        - name: stream_id
+          in: query
+          schema:
+            type: integer
+        - $ref: "#/components/parameters/FromDate"
+        - $ref: "#/components/parameters/ToDate"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Paginated list of anomalies
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnomalyListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v2/organizations/{org_id}/anomalies/{id}:
+    get:
+      summary: Get anomaly by ID
+      operationId: getAnomaly
+      tags: [anomalies]
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Anomaly details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnomalySingleResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v2/organizations/{org_id}/anomalies/{id}/acknowledge:
+    patch:
+      summary: Acknowledge an anomaly
+      operationId: acknowledgeAnomaly
+      tags: [anomalies]
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Anomaly acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnomalySingleResponse"
+
+  /api/v2/organizations/{org_id}/billing_records:
+    get:
+      summary: List billing records
+      operationId: listBillingRecords
+      tags: [billing]
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - name: customer_id
+          in: query
+          schema:
+            type: string
+        - name: currency
+          in: query
+          schema:
+            type: string
+            example: USD
+        - name: flagged
+          in: query
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/FromDate"
+        - $ref: "#/components/parameters/ToDate"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Paginated billing records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingRecordListResponse"
+
+  /api/v2/organizations/{org_id}/api_keys:
+    get:
+      summary: List API keys
+      operationId: listApiKeys
+      tags: [api-keys]
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      responses:
+        "200":
+          description: Active API keys for the organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeyListResponse"
+    post:
+      summary: Create an API key
+      operationId: createApiKey
+      tags: [api-keys]
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [api_key]
+              properties:
+                api_key:
+                  type: object
+                  required: [name]
+                  properties:
+                    name:
+                      type: string
+                      example: "CI/CD pipeline"
+                    expires_at:
+                      type: string
+                      format: date-time
+                    scopes:
+                      type: array
+                      items:
+                        type: string
+                        enum: [read, write, admin]
+      responses:
+        "201":
+          description: API key created — raw_token shown once
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeyCreateResponse"
+
+  /api/v2/organizations/{org_id}/webhook_endpoints:
+    get:
+      summary: List webhook endpoints
+      operationId: listWebhookEndpoints
+      tags: [webhooks]
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      responses:
+        "200":
+          description: Webhook endpoints
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpointListResponse"
+    post:
+      summary: Create webhook endpoint
+      operationId: createWebhookEndpoint
+      tags: [webhooks]
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [webhook_endpoint]
+              properties:
+                webhook_endpoint:
+                  type: object
+                  required: [url, event_types]
+                  properties:
+                    url:
+                      type: string
+                      format: uri
+                    event_types:
+                      type: array
+                      items:
+                        type: string
+                    description:
+                      type: string
+      responses:
+        "201":
+          description: Webhook endpoint created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpointSingleResponse"
+
+  /api/v2/organizations/{org_id}/audit_logs:
+    get:
+      summary: List audit log entries
+      operationId: listAuditLogs
+      tags: [audit]
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - name: actor_id
+          in: query
+          schema:
+            type: integer
+        - name: resource_type
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/FromDate"
+        - $ref: "#/components/parameters/ToDate"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogListResponse"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    OrgId:
+      name: org_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    FromDate:
+      name: from
+      in: query
+      schema:
+        type: string
+        format: date-time
+        example: "2026-01-01T00:00:00Z"
+    ToDate:
+      name: to
+      in: query
+      schema:
+        type: string
+        format: date-time
+        example: "2026-06-01T00:00:00Z"
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque base64-encoded pagination cursor from previous response
+      schema:
+        type: string
+
+  responses:
+    Unauthorized:
+      description: Authentication required or token expired
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+        checks:
+          type: object
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          type: object
+          properties:
+            id:
+              type: integer
+            email:
+              type: string
+
+    PaginationMeta:
+      type: object
+      properties:
+        per_page:
+          type: integer
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+          nullable: true
+        total_count:
+          type: integer
+          nullable: true
+
+    ErrorObject:
+      type: object
+      required: [code, title]
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        detail:
+          type: string
+        source:
+          type: object
+
+    ErrorResponse:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorObject"
+
+    Anomaly:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          example: anomaly_detection
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        severity_score:
+          type: number
+          minimum: 0
+          maximum: 100
+        description:
+          type: string
+        detector_version:
+          type: string
+        detected_at:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type: string
+          format: date-time
+          nullable: true
+        false_positive:
+          type: boolean
+        revenue_stream:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            type:
+              type: string
+
+    AnomalyListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Anomaly"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        links:
+          type: object
+
+    AnomalySingleResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/Anomaly"
+        meta:
+          type: object
+        links:
+          type: object
+
+    BillingRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          example: billing_record
+        customer_id:
+          type: string
+        revenue_stream_id:
+          type: integer
+        amount:
+          type: object
+          properties:
+            cents:
+              type: integer
+            currency:
+              type: string
+            formatted:
+              type: string
+              example: "USD 1234.56"
+        billing_period_start:
+          type: string
+          format: date-time
+        billing_period_end:
+          type: string
+          format: date-time
+        flagged:
+          type: boolean
+        discrepancy:
+          type: boolean
+        discrepancy_reason:
+          type: string
+          nullable: true
+        source:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    BillingRecordListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingRecord"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        links:
+          type: object
+
+    ApiKey:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        token_hint:
+          type: string
+          example: "...ab3f"
+        scopes:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    ApiKeyListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiKey"
+
+    ApiKeyCreateResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/ApiKey"
+        raw_token:
+          type: string
+          description: Full API key — shown once only. Store securely.
+          example: "rg_live_abc123..."
+
+    WebhookEndpoint:
+      type: object
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+          format: uri
+        event_types:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+        disabled_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    WebhookEndpointListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookEndpoint"
+
+    WebhookEndpointSingleResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/WebhookEndpoint"
+
+    AuditLogEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        action:
+          type: string
+        actor:
+          type: object
+          properties:
+            id:
+              type: integer
+            email:
+              type: string
+        resource_type:
+          type: string
+        resource_id:
+          type: integer
+        changes:
+          type: object
+        ip_address:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    AuditLogListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogEntry"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        links:
+          type: object
