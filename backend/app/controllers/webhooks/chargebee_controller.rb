@@ -15,7 +15,11 @@ module Webhooks
       subscription_changed
       payment_succeeded
       payment_failed
+      payment_refunded
       invoice_generated
+      invoice_updated
+      credit_note_created
+      customer_changed
     ].freeze
 
     def receive
@@ -47,6 +51,12 @@ module Webhooks
         payload: params.to_unsafe_h
       )
 
+      Rails.logger.info(
+        event:           "chargebee_webhook_received",
+        chargebee_event: params["id"],
+        event_type:,
+        organization_id: organization.id
+      )
       render json: { received: true }, status: :ok
     end
 
