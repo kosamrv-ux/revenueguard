@@ -179,31 +179,115 @@ See `.env.example` for the full list with documentation. Key variables:
 
 ## API Overview
 
-All API endpoints require `Authorization: Bearer <jwt_token>` except `/auth/*` and `/webhooks/*`.
+Full OpenAPI 3.1 specification: [`docs/api/openapi.yaml`](docs/api/openapi.yaml)  
+v1 → v2 migration guide: [`docs/api/v1-to-v2-migration.md`](docs/api/v1-to-v2-migration.md)
+
+Authentication: `Authorization: Bearer <jwt_token>` (user session) or
+`Authorization: Bearer rg_live_<key>` (API key) — except `/auth/*`, `/webhooks/*`,
+and `/health`.
+
+**Current stable API: v2.** v1 is deprecated and will be removed 2027-01-01.
 
 ```
+# Auth
 POST   /auth/sign_in
 DELETE /auth/sign_out
 POST   /auth/refresh
 
-GET    /api/v1/organizations/:org_id/revenue_streams
-GET    /api/v1/organizations/:org_id/billing_records
-POST   /api/v1/organizations/:org_id/billing_records/audit
+# SAML SSO (enterprise)
+GET    /auth/saml/:org/init
+POST   /auth/saml/:org/callback
 
-GET    /api/v1/organizations/:org_id/anomalies
-GET    /api/v1/organizations/:org_id/anomalies/:id
-PATCH  /api/v1/organizations/:org_id/anomalies/:id/acknowledge
+# v2 endpoints (recommended)
+GET    /api/v2/organizations/:org_id/anomalies
+GET    /api/v2/organizations/:org_id/anomalies/:id
+PATCH  /api/v2/organizations/:org_id/anomalies/:id/acknowledge
+GET    /api/v2/organizations/:org_id/billing_records
+GET    /api/v2/organizations/:org_id/billing_records/:id
 
-GET    /api/v1/organizations/:org_id/alerts
-GET    /api/v1/organizations/:org_id/alerts/:id
-POST   /api/v1/organizations/:org_id/alerts/:id/resolve
+# Enterprise (v1 + v2)
+GET    /api/v1/organizations/:org_id/api_keys
+POST   /api/v1/organizations/:org_id/api_keys
+POST   /api/v1/organizations/:org_id/api_keys/:id/rotate
+DELETE /api/v1/organizations/:org_id/api_keys/:id
+GET    /api/v1/organizations/:org_id/webhook_endpoints
+POST   /api/v1/organizations/:org_id/webhook_endpoints
+GET    /api/v1/organizations/:org_id/audit_logs
 
-GET    /api/v1/organizations/:org_id/dashboards/executive
-GET    /api/v1/organizations/:org_id/dashboards/revenue_waterfall
-GET    /api/v1/organizations/:org_id/dashboards/cohort_retention
-
+# Webhooks (inbound)
 POST   /webhooks/stripe
 POST   /webhooks/chargebee
+```
+
+---
+
+## Production Deployment
+
+### Infrastructure overview
+
+RevenueGuard runs on AWS. Core services:
+
+| Component | AWS service |
+|-----------|------------|
+| API / Sidekiq / Consumer | ECS Fargate |
+| PostgreSQL 15 | RDS Multi-AZ (db.r7g.xlarge) |
+| ClickHouse 24 | EC2 (c6i.2xlarge, 3-node cluster) |
+| Kafka 3.6 | MSK (kafka.m5.large, 3 brokers) |
+| Redis 7 | ElastiCache (r7g.large, 2 nodes) |
+| Frontend | S3 + CloudFront |
+| Container registry | ECR |
+| Secrets | AWS Secrets Manager |
+
+### Deploying a new version
+
+```bash
+# Build and push Docker images
+make build-prod
+
+# Apply any pending DB migrations (runs inside ECS task)
+make migrate-prod
+
+# Deploy to ECS (rolling update)
+make deploy ENV=production
+```
+
+### Required environment variables (production)
+
+```bash
+DATABASE_URL              # RDS PostgreSQL connection string
+CLICKHOUSE_URL            # ClickHouse HTTP endpoint
+KAFKA_BROKERS             # MSK broker list
+REDIS_URL                 # ElastiCache Redis (Sidekiq + cache)
+REDIS_RATE_LIMIT_URL      # Separate Redis for rate limiting
+STRIPE_SECRET_KEY         # Live Stripe key (sk_live_...)
+STRIPE_WEBHOOK_SECRET     # Stripe webhook signing secret
+CHARGEBEE_API_KEY         # Chargebee live API key
+CHARGEBEE_SITE            # Chargebee site subdomain
+CHARGEBEE_WEBHOOK_PASSWORD # Chargebee webhook basic-auth password
+JWT_SECRET                # HS256 signing secret (256-bit minimum)
+SENTRY_DSN                # Sentry error tracking DSN
+APP_HOST                  # Public API hostname (e.g. https://api.revenueguard.io)
+SLACK_WEBHOOK_URL         # (Optional) Default Slack alert channel
+```
+
+### Health checks
+
+```bash
+GET /health        # Returns 200 OK when API is healthy
+GET /health/ready  # Returns 200 when DB + Redis connections are ready
+```
+
+ALB targets `/health/ready`. ECS task health check uses `/health`.
+
+### Database migrations
+
+Migrations are run as a separate ECS task before the rolling API deployment.
+This prevents "migration then deploy" race conditions where old API tasks
+encounter new schema columns.
+
+```bash
+# Run from CI/CD pipeline
+aws ecs run-task --task-definition revenueguard-migrate --cluster production
 ```
 
 ---
@@ -253,23 +337,19 @@ revenueguard/
 
 ## Contributing
 
-1. Fork the repository and create a feature branch from `main`
-2. Follow the commit convention: `type(scope): description` (e.g. `feat(api): add cohort retention endpoint`)
-3. Ensure all tests pass (`make test`) and linting is clean (`make lint`)
-4. Submit a pull request with a clear description of the change and any relevant context
-5. At least one approval is required before merging
+See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for the full contribution guide,
+including branch naming, commit conventions, PR checklist, testing requirements,
+and review SLAs.
 
-### Commit types
+Quick start:
 
-| Type | When to use |
-|------|------------|
-| `feat` | New feature |
-| `fix` | Bug fix |
-| `docs` | Documentation only |
-| `refactor` | Code change that's not a feature or bug fix |
-| `test` | Adding or fixing tests |
-| `chore` | Build process, dependency updates |
-| `perf` | Performance improvement |
+```bash
+git checkout -b feat/<your-feature>
+# ... make changes ...
+bundle exec rspec && npm test
+bundle exec rubocop && bundle exec brakeman -q
+# open PR against main
+```
 
 ---
 
