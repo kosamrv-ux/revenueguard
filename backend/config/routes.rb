@@ -132,6 +132,13 @@ Rails.application.routes.draw do
         # Enterprise: audit log viewer
         resources :audit_logs, only: %i[index show]
 
+        # Workspaces
+        resources :workspaces, only: %i[index show create update destroy] do
+          member do
+            post :archive
+          end
+        end
+
         # Dashboards (read-heavy, ClickHouse-backed)
         namespace :dashboards do
           get :executive
