@@ -1,8 +1,11 @@
 # Deployment Runbook — RevenueGuard
 
 **Owner**: Platform Engineering  
-**Last Updated**: March 2026  
+**Last Updated**: June 2026  
 **Environment targets**: staging, production
+
+> See also: [README.md production deployment section](../README.md#production-deployment)
+> for the AWS infrastructure overview and required environment variables.
 
 ---
 
@@ -169,3 +172,18 @@ Coordinate with customer-facing teams before rotation.
 | On-call engineer | PagerDuty: revenueguard-oncall |
 | Platform lead | #eng-platform (Slack) |
 | AWS account | ops@revenueguard.io |
+
+---
+
+## v1.0.0 Post-launch checklist (June 2026)
+
+- [ ] Verify all 43 enterprise commits deployed cleanly to production
+- [ ] Confirm SAML SSO metadata URL registered in Okta for first enterprise customer
+- [ ] Test API key rotation flow end-to-end on production
+- [ ] Confirm webhook delivery retrying correctly with HMAC signatures
+- [ ] Validate ClickHouse anomaly_feedback table receiving feedback events
+- [ ] Check NightlyReconciliationJob scheduled in Sidekiq cron (`make verify-cron ENV=production`)
+- [ ] Validate rate limiting headers present on v2 responses
+- [ ] Confirm X-API-Deprecation header absent from v2 responses (only on v1)
+- [ ] Review ErrorBudgetTracker Redis keys exist for stripe/chargebee
+- [ ] Update status page: v1.0.0 Generally Available
